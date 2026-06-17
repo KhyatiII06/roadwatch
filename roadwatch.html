@@ -1,0 +1,1897 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RoadWatch — Citizen Road Intelligence</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,700;1,9..40,300&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --asphalt: #0f1112;
+    --concrete: #1c1f21;
+    --gravel: #2a2e32;
+    --stripe: #f5c518;
+    --stripe-dim: #c49b0f;
+    --alert: #e8432d;
+    --safe: #2fd98e;
+    --muted: #8a9099;
+    --text: #e8eaed;
+    --text-soft: #b0b7c0;
+    --card: #161a1d;
+    --border: rgba(255,255,255,0.06);
+    --glow-yellow: rgba(245,197,24,0.15);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--asphalt);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+
+  /* ─── ROAD TEXTURE OVERLAY ─── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      repeating-linear-gradient(
+        90deg,
+        transparent 0px,
+        transparent 119px,
+        rgba(255,255,255,0.012) 119px,
+        rgba(255,255,255,0.012) 120px
+      );
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ─── NAV ─── */
+  nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 48px;
+    height: 64px;
+    background: rgba(15,17,18,0.88);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .nav-logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+  }
+
+  .nav-logo-icon {
+    width: 32px; height: 32px;
+    background: var(--stripe);
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+  }
+
+  .nav-logo-text {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px;
+    letter-spacing: 2px;
+    color: var(--text);
+  }
+
+  .nav-logo-text span { color: var(--stripe); }
+
+  .nav-links {
+    display: flex;
+    gap: 32px;
+    list-style: none;
+  }
+
+  .nav-links a {
+    color: var(--text-soft);
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.3px;
+    transition: color 0.2s;
+  }
+
+  .nav-links a:hover { color: var(--stripe); }
+
+  .nav-cta {
+    background: var(--stripe);
+    color: var(--asphalt);
+    border: none;
+    padding: 8px 20px;
+    border-radius: 6px;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.15s;
+    letter-spacing: 0.3px;
+  }
+
+  .nav-cta:hover { background: #ffd440; transform: translateY(-1px); }
+
+  /* ─── HERO ─── */
+  .hero {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    padding: 120px 48px 80px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .hero-road {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 200px;
+    background: linear-gradient(to top, var(--concrete), transparent);
+  }
+
+  .hero-road::before {
+    content: '';
+    position: absolute;
+    bottom: 40px; left: 0; right: 0;
+    height: 6px;
+    background: repeating-linear-gradient(
+      90deg,
+      var(--stripe) 0px,
+      var(--stripe) 60px,
+      transparent 60px,
+      transparent 100px
+    );
+    animation: road-scroll 2s linear infinite;
+  }
+
+  @keyframes road-scroll {
+    from { background-position: 0 0; }
+    to { background-position: -100px 0; }
+  }
+
+  .hero-glow {
+    position: absolute;
+    top: 20%;
+    right: -100px;
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, var(--glow-yellow) 0%, transparent 65%);
+    pointer-events: none;
+  }
+
+  .hero-content {
+    position: relative;
+    max-width: 700px;
+    z-index: 1;
+  }
+
+  .hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(245,197,24,0.12);
+    border: 1px solid rgba(245,197,24,0.3);
+    border-radius: 100px;
+    padding: 6px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--stripe);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 28px;
+    animation: fadein 0.6s ease both;
+  }
+
+  .hero-badge::before {
+    content: '';
+    width: 6px; height: 6px;
+    background: var(--stripe);
+    border-radius: 50%;
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.7); }
+  }
+
+  .hero h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(64px, 10vw, 110px);
+    line-height: 0.92;
+    letter-spacing: 2px;
+    margin-bottom: 24px;
+    animation: fadein 0.6s 0.1s ease both;
+  }
+
+  .hero h1 .highlight { color: var(--stripe); }
+
+  .hero-sub {
+    font-size: 18px;
+    color: var(--text-soft);
+    font-weight: 300;
+    max-width: 520px;
+    margin-bottom: 40px;
+    line-height: 1.7;
+    animation: fadein 0.6s 0.2s ease both;
+  }
+
+  .hero-actions {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    animation: fadein 0.6s 0.3s ease both;
+  }
+
+  .btn-primary {
+    background: var(--stripe);
+    color: var(--asphalt);
+    border: none;
+    padding: 14px 28px;
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: inline-flex; align-items: center; gap: 8px;
+  }
+
+  .btn-primary:hover { background: #ffd440; transform: translateY(-2px); box-shadow: 0 8px 24px rgba(245,197,24,0.25); }
+
+  .btn-secondary {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 14px 28px;
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 500;
+    font-size: 15px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: inline-flex; align-items: center; gap: 8px;
+  }
+
+  .btn-secondary:hover { border-color: var(--muted); background: var(--gravel); }
+
+  .hero-stats {
+    display: flex;
+    gap: 48px;
+    margin-top: 64px;
+    padding-top: 40px;
+    border-top: 1px solid var(--border);
+    animation: fadein 0.6s 0.4s ease both;
+  }
+
+  .stat-item { }
+
+  .stat-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 40px;
+    color: var(--stripe);
+    letter-spacing: 1px;
+    line-height: 1;
+  }
+
+  .stat-label {
+    font-size: 12px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-top: 4px;
+  }
+
+  @keyframes fadein {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ─── SECTION SHARED ─── */
+  section { position: relative; z-index: 1; }
+
+  .section-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--stripe);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  .section-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(36px, 5vw, 56px);
+    letter-spacing: 1.5px;
+    line-height: 1.05;
+    margin-bottom: 16px;
+  }
+
+  .section-sub {
+    color: var(--text-soft);
+    font-size: 17px;
+    font-weight: 300;
+    max-width: 560px;
+    line-height: 1.7;
+  }
+
+  /* ─── HOW IT WORKS ─── */
+  .how {
+    padding: 100px 48px;
+    background: var(--concrete);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .how-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 80px;
+    align-items: center;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .how-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin-top: 48px;
+  }
+
+  .step {
+    display: flex;
+    gap: 24px;
+    padding: 28px 0;
+    border-bottom: 1px solid var(--border);
+    position: relative;
+    transition: all 0.2s;
+  }
+
+  .step:last-child { border-bottom: none; }
+
+  .step-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 48px;
+    color: var(--border);
+    line-height: 1;
+    min-width: 56px;
+    transition: color 0.2s;
+  }
+
+  .step:hover .step-num { color: var(--stripe); }
+
+  .step-content h3 {
+    font-weight: 600;
+    font-size: 18px;
+    margin-bottom: 6px;
+    color: var(--text);
+  }
+
+  .step-content p {
+    font-size: 14px;
+    color: var(--text-soft);
+    line-height: 1.6;
+  }
+
+  .how-visual {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    aspect-ratio: 9/10;
+    position: relative;
+  }
+
+  .map-mockup {
+    width: 100%;
+    height: 100%;
+    background: #111;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* Grid lines */
+  .map-mockup::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+
+  .map-road {
+    position: absolute;
+    background: #1e2226;
+  }
+
+  .map-road.h { height: 18px; left: 0; right: 0; }
+  .map-road.v { width: 18px; top: 0; bottom: 0; }
+  .map-road.r1 { top: 35%; }
+  .map-road.r2 { top: 62%; }
+  .map-road.c1 { left: 25%; }
+  .map-road.c2 { left: 55%; }
+
+  .map-pin {
+    position: absolute;
+    width: 28px; height: 28px;
+    border-radius: 50% 50% 50% 0;
+    transform: rotate(-45deg) translateX(-50%);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px;
+    cursor: pointer;
+    transition: transform 0.2s;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+  }
+
+  .map-pin::after {
+    content: attr(data-icon);
+    transform: rotate(45deg);
+    display: block;
+  }
+
+  .map-pin:hover { transform: rotate(-45deg) translateX(-50%) scale(1.3); }
+
+  .map-pin.danger { background: var(--alert); top: 30%; left: 22%; }
+  .map-pin.warn { background: var(--stripe); top: 58%; left: 52%; }
+  .map-pin.safe { background: var(--safe); top: 42%; left: 38%; }
+  .map-pin.warn2 { background: var(--stripe); top: 20%; left: 60%; }
+
+  .map-overlay {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    background: linear-gradient(transparent, rgba(0,0,0,0.85));
+    padding: 24px 20px 20px;
+  }
+
+  .map-card {
+    background: var(--concrete);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+
+  .map-card-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .severity-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--alert);
+    animation: pulse 1.5s infinite;
+  }
+
+  .map-card-title { font-size: 13px; font-weight: 600; }
+  .map-card-meta { font-size: 11px; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+
+  /* ─── FEATURES ─── */
+  .features {
+    padding: 100px 48px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .features-header {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 48px;
+    align-items: end;
+    margin-bottom: 64px;
+  }
+
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+
+  .feature-card {
+    background: var(--card);
+    padding: 36px 32px;
+    transition: background 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .feature-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--stripe);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.3s;
+  }
+
+  .feature-card:hover { background: var(--concrete); }
+  .feature-card:hover::before { transform: scaleX(1); }
+
+  .feature-icon {
+    width: 48px; height: 48px;
+    background: var(--glow-yellow);
+    border: 1px solid rgba(245,197,24,0.2);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+    margin-bottom: 20px;
+  }
+
+  .feature-card h3 {
+    font-weight: 600;
+    font-size: 17px;
+    margin-bottom: 10px;
+  }
+
+  .feature-card p {
+    font-size: 14px;
+    color: var(--text-soft);
+    line-height: 1.65;
+  }
+
+  /* ─── DASHBOARD PREVIEW ─── */
+  .dashboard {
+    padding: 80px 48px 100px;
+    background: var(--concrete);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    overflow: hidden;
+  }
+
+  .dashboard-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .dashboard-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    margin-bottom: 48px;
+  }
+
+  .dashboard-ui {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+
+  .dash-topbar {
+    background: var(--concrete);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .dash-dots {
+    display: flex;
+    gap: 6px;
+  }
+
+  .dash-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+  }
+
+  .dash-dot.r { background: #ff5f57; }
+  .dash-dot.y { background: #ffbd2e; }
+  .dash-dot.g { background: #28c941; }
+
+  .dash-url {
+    flex: 1;
+    background: var(--gravel);
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--muted);
+    max-width: 300px;
+  }
+
+  .dash-body {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    min-height: 480px;
+  }
+
+  .dash-sidebar {
+    border-right: 1px solid var(--border);
+    padding: 20px 0;
+  }
+
+  .dash-nav-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 20px;
+    font-size: 13px;
+    color: var(--text-soft);
+    cursor: pointer;
+    transition: all 0.15s;
+    border-left: 2px solid transparent;
+  }
+
+  .dash-nav-item:hover { color: var(--text); background: var(--gravel); }
+  .dash-nav-item.active { color: var(--stripe); border-left-color: var(--stripe); background: var(--glow-yellow); }
+  .dash-nav-item .icon { font-size: 16px; }
+
+  .dash-main {
+    padding: 24px;
+    overflow: hidden;
+  }
+
+  .dash-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .kpi {
+    background: var(--concrete);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+  }
+
+  .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 6px; }
+  .kpi-val { font-family: 'Bebas Neue', sans-serif; font-size: 30px; line-height: 1; }
+  .kpi-val.yellow { color: var(--stripe); }
+  .kpi-val.red { color: var(--alert); }
+  .kpi-val.green { color: var(--safe); }
+  .kpi-val.white { color: var(--text); }
+  .kpi-delta { font-size: 11px; color: var(--safe); margin-top: 4px; }
+  .kpi-delta.down { color: var(--alert); }
+
+  .dash-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .dash-panel {
+    background: var(--concrete);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+  }
+
+  .dash-panel-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-soft);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-bottom: 16px;
+  }
+
+  .report-list { display: flex; flex-direction: column; gap: 8px; }
+
+  .report-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    background: var(--gravel);
+    border-radius: 6px;
+    font-size: 12px;
+  }
+
+  .sev-badge {
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+  }
+
+  .sev-badge.high { background: rgba(232,67,45,0.2); color: var(--alert); }
+  .sev-badge.med { background: rgba(245,197,24,0.2); color: var(--stripe); }
+  .sev-badge.low { background: rgba(47,217,142,0.2); color: var(--safe); }
+
+  .report-name { flex: 1; color: var(--text-soft); }
+  .report-loc { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--muted); }
+
+  /* Bar chart */
+  .bar-chart { display: flex; gap: 8px; align-items: flex-end; height: 100px; }
+  .bar-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+  .bar { width: 100%; border-radius: 4px 4px 0 0; transition: opacity 0.2s; }
+  .bar:hover { opacity: 0.8; }
+  .bar-label { font-size: 9px; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+
+  /* ─── SPENDING ─── */
+  .spending {
+    padding: 100px 48px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .spending-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.4fr;
+    gap: 64px;
+    align-items: start;
+    margin-top: 48px;
+  }
+
+  .spending-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+
+  .spending-card-header {
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .spending-card-title { font-size: 14px; font-weight: 600; }
+  .spending-tag {
+    font-size: 11px;
+    padding: 3px 10px;
+    border-radius: 100px;
+    background: rgba(47,217,142,0.15);
+    color: var(--safe);
+    font-weight: 600;
+  }
+
+  .budget-item {
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .budget-item:last-child { border-bottom: none; }
+
+  .budget-item-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 13px;
+  }
+
+  .budget-name { font-weight: 500; }
+  .budget-amt { font-family: 'JetBrains Mono', monospace; color: var(--stripe); font-size: 12px; }
+
+  .budget-bar-bg {
+    height: 4px;
+    background: var(--gravel);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .budget-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    background: var(--stripe);
+    transition: width 1s ease;
+  }
+
+  .budget-bar-fill.green { background: var(--safe); }
+  .budget-bar-fill.red { background: var(--alert); }
+
+  .spending-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .project-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 24px;
+    transition: border-color 0.2s;
+  }
+
+  .project-card:hover { border-color: rgba(245,197,24,0.3); }
+
+  .project-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 10px;
+  }
+
+  .project-name { font-weight: 600; font-size: 15px; }
+  .project-status {
+    font-size: 11px; font-weight: 700;
+    padding: 3px 10px; border-radius: 100px;
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+
+  .project-status.ongoing { background: rgba(245,197,24,0.15); color: var(--stripe); }
+  .project-status.completed { background: rgba(47,217,142,0.15); color: var(--safe); }
+  .project-status.delayed { background: rgba(232,67,45,0.15); color: var(--alert); }
+
+  .project-meta { font-size: 13px; color: var(--text-soft); margin-bottom: 12px; }
+  .project-progress-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  .project-bar-bg { height: 6px; background: var(--gravel); border-radius: 3px; overflow: hidden; }
+  .project-bar-fill { height: 100%; border-radius: 3px; }
+  .project-bar-fill.yellow { background: var(--stripe); }
+  .project-bar-fill.green { background: var(--safe); }
+  .project-bar-fill.red { background: var(--alert); }
+
+  /* ─── REPORT FORM ─── */
+  .report-section {
+    padding: 100px 48px;
+    background: var(--concrete);
+    border-top: 1px solid var(--border);
+  }
+
+  .report-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1fr 1.2fr;
+    gap: 80px;
+    align-items: start;
+  }
+
+  .report-form {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 36px;
+  }
+
+  .form-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 28px;
+    letter-spacing: 1px;
+    margin-bottom: 24px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .form-group { margin-bottom: 20px; }
+
+  .form-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-soft);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-bottom: 8px;
+  }
+
+  .form-input, .form-select, .form-textarea {
+    width: 100%;
+    background: var(--gravel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    transition: border-color 0.2s;
+    outline: none;
+  }
+
+  .form-input:focus, .form-select:focus, .form-textarea:focus {
+    border-color: var(--stripe);
+    box-shadow: 0 0 0 3px var(--glow-yellow);
+  }
+
+  .form-select { cursor: pointer; }
+  .form-textarea { resize: vertical; min-height: 90px; }
+
+  .severity-picker {
+    display: flex;
+    gap: 8px;
+  }
+
+  .sev-opt {
+    flex: 1;
+    padding: 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--gravel);
+    text-align: center;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+    transition: all 0.15s;
+    color: var(--muted);
+  }
+
+  .sev-opt:hover { border-color: var(--muted); }
+  .sev-opt.selected-low { border-color: var(--safe); color: var(--safe); background: rgba(47,217,142,0.1); }
+  .sev-opt.selected-med { border-color: var(--stripe); color: var(--stripe); background: rgba(245,197,24,0.1); }
+  .sev-opt.selected-high { border-color: var(--alert); color: var(--alert); background: rgba(232,67,45,0.1); }
+
+  .photo-drop {
+    border: 2px dashed var(--border);
+    border-radius: 8px;
+    padding: 28px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .photo-drop:hover { border-color: var(--stripe); background: var(--glow-yellow); }
+  .photo-drop-icon { font-size: 28px; margin-bottom: 8px; }
+  .photo-drop-text { font-size: 13px; color: var(--muted); }
+  .photo-drop-text span { color: var(--stripe); font-weight: 600; }
+
+  .submit-btn {
+    width: 100%;
+    background: var(--stripe);
+    color: var(--asphalt);
+    border: none;
+    padding: 16px;
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 8px;
+    letter-spacing: 0.3px;
+  }
+
+  .submit-btn:hover { background: #ffd440; transform: translateY(-1px); box-shadow: 0 8px 20px rgba(245,197,24,0.3); }
+
+  /* ─── AUTHORITIES ─── */
+  .authorities {
+    padding: 100px 48px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .auth-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+    margin-top: 48px;
+  }
+
+  .auth-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 28px;
+    transition: all 0.2s;
+  }
+
+  .auth-card:hover { border-color: rgba(245,197,24,0.2); transform: translateY(-3px); }
+
+  .auth-icon { font-size: 32px; margin-bottom: 16px; }
+  .auth-name { font-weight: 600; font-size: 17px; margin-bottom: 6px; }
+  .auth-desc { font-size: 13px; color: var(--text-soft); line-height: 1.6; margin-bottom: 16px; }
+
+  .auth-tag {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 100px;
+    background: var(--gravel);
+    font-size: 11px;
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+    margin-right: 4px;
+    margin-bottom: 4px;
+  }
+
+  /* ─── TESTIMONIALS ─── */
+  .testimonials {
+    padding: 100px 48px;
+    background: var(--concrete);
+    border-top: 1px solid var(--border);
+  }
+
+  .test-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .test-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+    margin-top: 48px;
+  }
+
+  .test-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 28px;
+  }
+
+  .test-stars { color: var(--stripe); font-size: 14px; margin-bottom: 14px; letter-spacing: 2px; }
+
+  .test-quote {
+    font-size: 15px;
+    color: var(--text-soft);
+    line-height: 1.7;
+    font-style: italic;
+    margin-bottom: 20px;
+    font-weight: 300;
+  }
+
+  .test-author {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .test-avatar {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: var(--gravel);
+    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+  }
+
+  .test-name { font-size: 14px; font-weight: 600; }
+  .test-role { font-size: 12px; color: var(--muted); }
+
+  /* ─── CTA ─── */
+  .cta-section {
+    padding: 120px 48px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .cta-glow {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 600px; height: 400px;
+    background: radial-gradient(ellipse, var(--glow-yellow) 0%, transparent 65%);
+    pointer-events: none;
+  }
+
+  .cta-section h2 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(48px, 7vw, 80px);
+    letter-spacing: 2px;
+    margin-bottom: 16px;
+    position: relative;
+  }
+
+  .cta-section h2 span { color: var(--stripe); }
+
+  .cta-section p {
+    font-size: 18px;
+    color: var(--text-soft);
+    margin-bottom: 40px;
+    font-weight: 300;
+    position: relative;
+  }
+
+  .cta-actions {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+    flex-wrap: wrap;
+    position: relative;
+  }
+
+  /* ─── FOOTER ─── */
+  footer {
+    background: var(--concrete);
+    border-top: 1px solid var(--border);
+    padding: 64px 48px 40px;
+  }
+
+  .footer-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr 1fr;
+    gap: 48px;
+    max-width: 1200px;
+    margin: 0 auto 48px;
+  }
+
+  .footer-brand h3 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 28px;
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+  }
+
+  .footer-brand h3 span { color: var(--stripe); }
+
+  .footer-brand p {
+    font-size: 14px;
+    color: var(--text-soft);
+    line-height: 1.7;
+    max-width: 280px;
+    margin-bottom: 20px;
+  }
+
+  .footer-socials {
+    display: flex;
+    gap: 8px;
+  }
+
+  .social-btn {
+    width: 36px; height: 36px;
+    background: var(--gravel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-decoration: none;
+  }
+
+  .social-btn:hover { border-color: var(--stripe); background: var(--glow-yellow); }
+
+  .footer-col h4 {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 16px;
+  }
+
+  .footer-col ul { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+
+  .footer-col ul a {
+    font-size: 14px;
+    color: var(--muted);
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+
+  .footer-col ul a:hover { color: var(--stripe); }
+
+  .footer-bottom {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  /* ─── NOTIFICATION TOAST ─── */
+  .toast {
+    position: fixed;
+    bottom: 32px;
+    right: 32px;
+    background: var(--card);
+    border: 1px solid var(--safe);
+    border-radius: 12px;
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 14px;
+    z-index: 999;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    transform: translateY(100px);
+    opacity: 0;
+    transition: all 0.4s cubic-bezier(0.34,1.56,0.64,1);
+  }
+
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast-icon { font-size: 20px; }
+  .toast-text strong { display: block; color: var(--safe); margin-bottom: 2px; }
+  .toast-text span { color: var(--text-soft); font-size: 13px; }
+
+  /* ─── SCROLL INDICATOR ─── */
+  .scroll-progress {
+    position: fixed;
+    top: 64px; left: 0;
+    height: 2px;
+    background: var(--stripe);
+    z-index: 99;
+    transition: width 0.1s linear;
+    width: 0%;
+    box-shadow: 0 0 8px var(--stripe);
+  }
+
+  /* ─── RESPONSIVE ─── */
+  @media (max-width: 900px) {
+    nav { padding: 0 24px; }
+    .nav-links { display: none; }
+    .hero, .how, .features, .dashboard, .spending, .report-section,
+    .authorities, .testimonials, .cta-section, footer { padding-left: 24px; padding-right: 24px; }
+    .how-grid, .features-header, .spending-grid, .report-inner { grid-template-columns: 1fr; gap: 40px; }
+    .features-grid, .auth-grid, .test-grid { grid-template-columns: 1fr; }
+    .dash-kpis { grid-template-columns: repeat(2, 1fr); }
+    .dash-body { grid-template-columns: 1fr; }
+    .dash-sidebar { display: none; }
+    .hero-stats { gap: 24px; }
+    .footer-grid { grid-template-columns: 1fr 1fr; }
+    .dash-row { grid-template-columns: 1fr; }
+    .footer-bottom { flex-direction: column; gap: 8px; text-align: center; }
+  }
+</style>
+</head>
+<body>
+
+<div class="scroll-progress" id="scrollBar"></div>
+
+<!-- NAV -->
+<nav>
+  <a href="#" class="nav-logo">
+    <div class="nav-logo-icon">🛣️</div>
+    <div class="nav-logo-text">ROAD<span>WATCH</span></div>
+  </a>
+  <ul class="nav-links">
+    <li><a href="#how">How it Works</a></li>
+    <li><a href="#features">Features</a></li>
+    <li><a href="#spending">Public Spending</a></li>
+    <li><a href="#report">Report Issue</a></li>
+    <li><a href="#authorities">Authorities</a></li>
+  </ul>
+  <button class="nav-cta" onclick="showToast()">Report an Issue</button>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-glow"></div>
+  <div class="hero-content">
+    <div class="hero-badge">Live Road Intelligence Platform</div>
+    <h1>ROADS <span class="highlight">DESERVE</span> ACCOUNTABILITY</h1>
+    <p class="hero-sub">RoadWatch empowers citizens to monitor road quality, track how public funds are spent, and report issues directly to responsible authorities — in real time.</p>
+    <div class="hero-actions">
+      <button class="btn-primary" onclick="document.getElementById('report').scrollIntoView({behavior:'smooth'})">🚨 Report a Problem</button>
+      <button class="btn-secondary" onclick="document.getElementById('spending').scrollIntoView({behavior:'smooth'})">📊 View Spending Data</button>
+    </div>
+    <div class="hero-stats">
+      <div class="stat-item">
+        <div class="stat-num">12,480</div>
+        <div class="stat-label">Issues Reported</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num">68%</div>
+        <div class="stat-label">Resolution Rate</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num">₹4.2Cr</div>
+        <div class="stat-label">Spending Tracked</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num">230+</div>
+        <div class="stat-label">Roads Monitored</div>
+      </div>
+    </div>
+  </div>
+  <div class="hero-road"></div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section class="how" id="how">
+  <div class="how-grid">
+    <div>
+      <div class="section-label">// How It Works</div>
+      <h2 class="section-title">FROM POTHOLE TO PATCHED</h2>
+      <p class="section-sub">RoadWatch bridges the gap between citizens and public works — creating a transparent, accountable pipeline from issue reporting to resolution.</p>
+      <div class="how-steps">
+        <div class="step">
+          <div class="step-num">01</div>
+          <div class="step-content">
+            <h3>Citizen Reports an Issue</h3>
+            <p>Anyone can submit a road defect — pothole, flooding, damaged signage — with location pin, photos, and severity rating via web or mobile.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">02</div>
+          <div class="step-content">
+            <h3>Report is Verified & Routed</h3>
+            <p>Submissions are cross-referenced with existing reports and automatically forwarded to the correct ward office, municipal body, or highway authority.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">03</div>
+          <div class="step-content">
+            <h3>Spending is Publicly Linked</h3>
+            <p>Every road repair project and budget allocation is tied to reports so citizens can track if money is actually reaching problem areas.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">04</div>
+          <div class="step-content">
+            <h3>Resolution is Confirmed</h3>
+            <p>Once fixed, citizens verify resolution. Unresolved reports escalate automatically with public visibility — keeping authorities accountable.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="how-visual">
+      <div class="map-mockup">
+        <!-- Roads -->
+        <div class="map-road h r1"></div>
+        <div class="map-road h r2"></div>
+        <div class="map-road v c1"></div>
+        <div class="map-road v c2"></div>
+        <!-- Pins -->
+        <div class="map-pin danger" data-icon="⚠️" title="Severe pothole"></div>
+        <div class="map-pin warn" data-icon="🔧" title="Road repair needed"></div>
+        <div class="map-pin safe" data-icon="✓" title="Issue resolved"></div>
+        <div class="map-pin warn2" data-icon="💧" title="Water logging"></div>
+        <div class="map-overlay">
+          <div class="map-card">
+            <div class="map-card-header">
+              <div class="severity-dot"></div>
+              <div class="map-card-title">Severe Pothole — NH-30</div>
+            </div>
+            <div class="map-card-meta">Reported 2h ago · 47 upvotes · Routed to NHAI</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section class="features" id="features">
+  <div class="features-header">
+    <div>
+      <div class="section-label">// Platform Features</div>
+      <h2 class="section-title">EVERYTHING YOU NEED TO HOLD THE SYSTEM ACCOUNTABLE</h2>
+    </div>
+    <p class="section-sub">Built for citizens, ward councillors, journalists, and activists — RoadWatch gives everyone the tools to make roads safer and spending transparent.</p>
+  </div>
+  <div class="features-grid">
+    <div class="feature-card">
+      <div class="feature-icon">📍</div>
+      <h3>Geo-tagged Reporting</h3>
+      <p>Precise GPS location capture ensures reports are accurate and routed to the right jurisdiction every time.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">💰</div>
+      <h3>Budget Transparency</h3>
+      <p>Track every rupee allocated for road maintenance. View contractor details, tender documents, and project timelines.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">📈</div>
+      <h3>Quality Scoring</h3>
+      <p>Road segments are given condition scores based on reports, repair history, and age — updated in real time.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🔔</div>
+      <h3>Authority Alerts</h3>
+      <p>Responsible departments receive instant notifications and have 72 hours to acknowledge before reports are escalated.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">📷</div>
+      <h3>Photo Evidence</h3>
+      <p>Upload before/after photos to document conditions. AI auto-classifies damage type and estimates severity.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">📊</div>
+      <h3>Open Data API</h3>
+      <p>All data is publicly accessible via REST API. Journalists, researchers, and civic tech developers can build on top of it.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🗳️</div>
+      <h3>Community Upvoting</h3>
+      <p>Citizens upvote issues to signal urgency. High-vote reports surface to top of the authority dashboard automatically.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">⚖️</div>
+      <h3>RTI Integration</h3>
+      <p>One-click generation of RTI applications pre-filled with road data, project details, and authority information.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🤝</div>
+      <h3>Contractor Ratings</h3>
+      <p>Track contractor performance across projects. Poor ratings are visible to procurement bodies at next tendering.</p>
+    </div>
+  </div>
+</section>
+
+<!-- DASHBOARD PREVIEW -->
+<section class="dashboard" id="dashboard">
+  <div class="dashboard-inner">
+    <div class="dashboard-header">
+      <div>
+        <div class="section-label">// Live Dashboard</div>
+        <h2 class="section-title">REAL-TIME ROAD INTELLIGENCE</h2>
+      </div>
+      <button class="btn-primary">Launch Dashboard →</button>
+    </div>
+    <div class="dashboard-ui">
+      <div class="dash-topbar">
+        <div class="dash-dots">
+          <div class="dash-dot r"></div>
+          <div class="dash-dot y"></div>
+          <div class="dash-dot g"></div>
+        </div>
+        <div class="dash-url">roadwatch.gov.in/dashboard</div>
+      </div>
+      <div class="dash-body">
+        <div class="dash-sidebar">
+          <div class="dash-nav-item active"><span class="icon">🗺️</span> Overview</div>
+          <div class="dash-nav-item"><span class="icon">📋</span> Reports</div>
+          <div class="dash-nav-item"><span class="icon">💰</span> Budget</div>
+          <div class="dash-nav-item"><span class="icon">📊</span> Analytics</div>
+          <div class="dash-nav-item"><span class="icon">🏛️</span> Authorities</div>
+          <div class="dash-nav-item"><span class="icon">⚙️</span> Settings</div>
+        </div>
+        <div class="dash-main">
+          <div class="dash-kpis">
+            <div class="kpi">
+              <div class="kpi-label">Open Issues</div>
+              <div class="kpi-val red">384</div>
+              <div class="kpi-delta down">▲ 12 since yesterday</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Resolved (30d)</div>
+              <div class="kpi-val green">1,247</div>
+              <div class="kpi-delta">▲ 8.3% vs last month</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Budget Utilised</div>
+              <div class="kpi-val yellow">71%</div>
+              <div class="kpi-delta">₹2.96Cr of ₹4.2Cr</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Avg. Resolution</div>
+              <div class="kpi-val white">8.4d</div>
+              <div class="kpi-delta">▼ 2.1d improvement</div>
+            </div>
+          </div>
+          <div class="dash-row">
+            <div class="dash-panel">
+              <div class="dash-panel-title">Latest Reports</div>
+              <div class="report-list">
+                <div class="report-item">
+                  <span class="sev-badge high">High</span>
+                  <span class="report-name">Pothole — Ashoka Rd</span>
+                  <span class="report-loc">2m ago</span>
+                </div>
+                <div class="report-item">
+                  <span class="sev-badge med">Med</span>
+                  <span class="report-name">Cracking — Ring Rd</span>
+                  <span class="report-loc">14m ago</span>
+                </div>
+                <div class="report-item">
+                  <span class="sev-badge low">Low</span>
+                  <span class="report-name">Faded Lines — NH-30</span>
+                  <span class="report-loc">1h ago</span>
+                </div>
+                <div class="report-item">
+                  <span class="sev-badge high">High</span>
+                  <span class="report-name">Flooding — Patna Bypass</span>
+                  <span class="report-loc">3h ago</span>
+                </div>
+              </div>
+            </div>
+            <div class="dash-panel">
+              <div class="dash-panel-title">Reports by Month</div>
+              <div class="bar-chart">
+                <div class="bar-wrap">
+                  <div class="bar" style="height:45%;background:var(--stripe);opacity:0.6"></div>
+                  <div class="bar-label">Jan</div>
+                </div>
+                <div class="bar-wrap">
+                  <div class="bar" style="height:60%;background:var(--stripe);opacity:0.7"></div>
+                  <div class="bar-label">Feb</div>
+                </div>
+                <div class="bar-wrap">
+                  <div class="bar" style="height:80%;background:var(--stripe)"></div>
+                  <div class="bar-label">Mar</div>
+                </div>
+                <div class="bar-wrap">
+                  <div class="bar" style="height:55%;background:var(--stripe);opacity:0.65"></div>
+                  <div class="bar-label">Apr</div>
+                </div>
+                <div class="bar-wrap">
+                  <div class="bar" style="height:70%;background:var(--stripe);opacity:0.8"></div>
+                  <div class="bar-label">May</div>
+                </div>
+                <div class="bar-wrap">
+                  <div class="bar" style="height:100%;background:var(--alert)"></div>
+                  <div class="bar-label">Jun</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SPENDING TRACKER -->
+<section class="spending" id="spending">
+  <div class="section-label">// Public Spending Tracker</div>
+  <h2 class="section-title">YOUR TAX MONEY, MADE VISIBLE</h2>
+  <p class="section-sub">Every allocation, tender, and expenditure linked to road infrastructure is tracked and published in plain language — no jargon, no ambiguity.</p>
+  <div class="spending-grid">
+    <div>
+      <div class="spending-card">
+        <div class="spending-card-header">
+          <div class="spending-card-title">FY 2024–25 Road Budget</div>
+          <div class="spending-tag">Live</div>
+        </div>
+        <div class="budget-item">
+          <div class="budget-item-top">
+            <span class="budget-name">Urban Road Repair</span>
+            <span class="budget-amt">₹1.8 Cr / ₹2.4 Cr</span>
+          </div>
+          <div class="budget-bar-bg"><div class="budget-bar-fill" style="width:75%"></div></div>
+        </div>
+        <div class="budget-item">
+          <div class="budget-item-top">
+            <span class="budget-name">Highway Maintenance</span>
+            <span class="budget-amt">₹0.6 Cr / ₹1.1 Cr</span>
+          </div>
+          <div class="budget-bar-bg"><div class="budget-bar-fill green" style="width:55%"></div></div>
+        </div>
+        <div class="budget-item">
+          <div class="budget-item-top">
+            <span class="budget-name">Emergency Patching</span>
+            <span class="budget-amt">₹0.56 Cr / ₹0.45 Cr</span>
+          </div>
+          <div class="budget-bar-bg"><div class="budget-bar-fill red" style="width:100%"></div></div>
+        </div>
+        <div class="budget-item">
+          <div class="budget-item-top">
+            <span class="budget-name">Signage & Markings</span>
+            <span class="budget-amt">₹0.2 Cr / ₹0.25 Cr</span>
+          </div>
+          <div class="budget-bar-bg"><div class="budget-bar-fill" style="width:80%"></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="spending-list">
+      <div class="project-card">
+        <div class="project-top">
+          <div class="project-name">Bailey Road Resurfacing — Phase 2</div>
+          <div class="project-status ongoing">Ongoing</div>
+        </div>
+        <div class="project-meta">Contractor: Raj Infra Pvt Ltd · ₹48.6L · Ward 12</div>
+        <div class="project-progress-label">
+          <span>Progress</span><span>62%</span>
+        </div>
+        <div class="project-bar-bg"><div class="project-bar-fill yellow" style="width:62%"></div></div>
+      </div>
+      <div class="project-card">
+        <div class="project-top">
+          <div class="project-name">Patna–Gaya Highway Repair</div>
+          <div class="project-status completed">Completed</div>
+        </div>
+        <div class="project-meta">Contractor: Bihar Roads Corp · ₹1.2Cr · NH-83</div>
+        <div class="project-progress-label">
+          <span>Progress</span><span>100%</span>
+        </div>
+        <div class="project-bar-bg"><div class="project-bar-fill green" style="width:100%"></div></div>
+      </div>
+      <div class="project-card">
+        <div class="project-top">
+          <div class="project-name">Kankarbagh Drainage & Roadworks</div>
+          <div class="project-status delayed">Delayed</div>
+        </div>
+        <div class="project-meta">Contractor: Spectrum Civil Works · ₹76L · Ward 8</div>
+        <div class="project-progress-label">
+          <span>Progress</span><span>28%</span>
+        </div>
+        <div class="project-bar-bg"><div class="project-bar-fill red" style="width:28%"></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- REPORT FORM -->
+<section class="report-section" id="report">
+  <div class="report-inner">
+    <div>
+      <div class="section-label">// Report an Issue</div>
+      <h2 class="section-title">SEE A PROBLEM? MAKE IT PUBLIC.</h2>
+      <p class="section-sub">Your report goes directly to the responsible authority. Every submission is time-stamped, publicly logged, and tracked until resolution.</p>
+      <br><br>
+      <p style="font-size:14px;color:var(--muted);line-height:1.8;">
+        📍 &nbsp;GPS location is captured automatically<br>
+        🔒 &nbsp;Reports are anonymous by default<br>
+        ⏱️ &nbsp;Authorities must respond within 72 hours<br>
+        📢 &nbsp;Unresolved issues are automatically escalated
+      </p>
+    </div>
+    <div class="report-form">
+      <div class="form-title">🚨 SUBMIT A ROAD REPORT</div>
+      <div class="form-group">
+        <label class="form-label">Issue Type</label>
+        <select class="form-select">
+          <option>Pothole</option>
+          <option>Road Cracking / Subsidence</option>
+          <option>Water Logging / Poor Drainage</option>
+          <option>Damaged Divider / Barrier</option>
+          <option>Missing / Damaged Signage</option>
+          <option>Faded Road Markings</option>
+          <option>Streetlight Failure</option>
+          <option>Encroachment on Road</option>
+          <option>Other</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Location</label>
+        <input type="text" class="form-input" placeholder="e.g. Bailey Road, near Gandhi Maidan, Patna" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Severity Level</label>
+        <div class="severity-picker">
+          <div class="sev-opt" onclick="selectSev(this,'low')">🟢 Low</div>
+          <div class="sev-opt selected-med" onclick="selectSev(this,'med')">🟡 Medium</div>
+          <div class="sev-opt" onclick="selectSev(this,'high')">🔴 High</div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Description</label>
+        <textarea class="form-textarea" placeholder="Describe the issue. Include details like size, duration, impact on traffic…"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Photo Evidence</label>
+        <div class="photo-drop" onclick="showToast('upload')">
+          <div class="photo-drop-icon">📷</div>
+          <div class="photo-drop-text"><span>Click to upload</span> or drag and drop<br>JPG, PNG up to 10MB</div>
+        </div>
+      </div>
+      <button class="submit-btn" onclick="showToast('submit')">Submit Report →</button>
+    </div>
+  </div>
+</section>
+
+<!-- AUTHORITIES -->
+<section class="authorities" id="authorities">
+  <div class="section-label">// Responsible Authorities</div>
+  <h2 class="section-title">KNOW WHO IS RESPONSIBLE</h2>
+  <p class="section-sub">Reports are automatically routed based on road classification and jurisdiction — no more guessing who to complain to.</p>
+  <div class="auth-grid">
+    <div class="auth-card">
+      <div class="auth-icon">🏛️</div>
+      <div class="auth-name">Patna Municipal Corporation</div>
+      <div class="auth-desc">Responsible for city roads within Patna limits including ward-level maintenance, potholes, and drainage.</div>
+      <span class="auth-tag">Urban Roads</span>
+      <span class="auth-tag">Ward Issues</span>
+      <span class="auth-tag">Drains</span>
+    </div>
+    <div class="auth-card">
+      <div class="auth-icon">🛣️</div>
+      <div class="auth-name">NHAI — National Highways Authority</div>
+      <div class="auth-desc">Manages national highways across India. Reports on NH-19, NH-30, NH-83 and others go here.</div>
+      <span class="auth-tag">National Highways</span>
+      <span class="auth-tag">Toll Roads</span>
+    </div>
+    <div class="auth-card">
+      <div class="auth-icon">🌉</div>
+      <div class="auth-name">Bihar State Roads Dev. Corp.</div>
+      <div class="auth-desc">Oversees state highway construction and maintenance across Bihar. Key contact for inter-district roads.</div>
+      <span class="auth-tag">State Highways</span>
+      <span class="auth-tag">Bridges</span>
+    </div>
+    <div class="auth-card">
+      <div class="auth-icon">🏗️</div>
+      <div class="auth-name">Public Works Department (PWD)</div>
+      <div class="auth-desc">Government body handling construction and upkeep of public infrastructure including roads and buildings.</div>
+      <span class="auth-tag">PWD Roads</span>
+      <span class="auth-tag">Construction</span>
+    </div>
+    <div class="auth-card">
+      <div class="auth-icon">🚦</div>
+      <div class="auth-name">Traffic Police — Patna</div>
+      <div class="auth-desc">Handles issues related to road signage, markings, signals, and obstructions affecting traffic flow.</div>
+      <span class="auth-tag">Signals</span>
+      <span class="auth-tag">Signage</span>
+      <span class="auth-tag">Traffic</span>
+    </div>
+    <div class="auth-card">
+      <div class="auth-icon">📞</div>
+      <div class="auth-name">CM Helpline — 1800-345-6188</div>
+      <div class="auth-desc">Bihar Chief Minister's grievance hotline. Escalate unresolved reports here after 14 days of inaction.</div>
+      <span class="auth-tag">Escalation</span>
+      <span class="auth-tag">Grievance</span>
+    </div>
+  </div>
+</section>
+
+<!-- TESTIMONIALS -->
+<section class="testimonials">
+  <div class="test-inner">
+    <div class="section-label">// Community Voice</div>
+    <h2 class="section-title">CITIZENS WHO MADE A DIFFERENCE</h2>
+    <div class="test-grid">
+      <div class="test-card">
+        <div class="test-stars">★★★★★</div>
+        <div class="test-quote">"I reported a dangerous pothole near a school on RoadWatch. Within 6 days, the PMC filled it. The transparency dashboard showed exactly what was happening the whole time."</div>
+        <div class="test-author">
+          <div class="test-avatar">👩</div>
+          <div>
+            <div class="test-name">Anjali Sinha</div>
+            <div class="test-role">Resident, Kankarbagh, Patna</div>
+          </div>
+        </div>
+      </div>
+      <div class="test-card">
+        <div class="test-stars">★★★★★</div>
+        <div class="test-quote">"As a journalist, the budget tracker is invaluable. I found a ₹40L project marked 'complete' on the portal but still unfixed on the ground. That story led to accountability."</div>
+        <div class="test-author">
+          <div class="test-avatar">👨</div>
+          <div>
+            <div class="test-name">Rahul Tiwari</div>
+            <div class="test-role">Investigative Journalist, The Tribune</div>
+          </div>
+        </div>
+      </div>
+      <div class="test-card">
+        <div class="test-stars">★★★★☆</div>
+        <div class="test-quote">"My ward councillor now uses RoadWatch data in council meetings. It's transformed how we prioritise repairs — the data doesn't lie and residents can see everything."</div>
+        <div class="test-author">
+          <div class="test-avatar">🧑</div>
+          <div>
+            <div class="test-name">Deepak Kumar</div>
+            <div class="test-role">Ward Councillor, Ward 14</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="cta-section">
+  <div class="cta-glow"></div>
+  <h2>EVERY REPORT<br><span>BUILDS ACCOUNTABILITY</span></h2>
+  <p>Join 14,000+ citizens already making roads safer and spending more transparent.</p>
+  <div class="cta-actions">
+    <button class="btn-primary" onclick="document.getElementById('report').scrollIntoView({behavior:'smooth'})">🚨 Report an Issue Now</button>
+    <button class="btn-secondary">📲 Download the App</button>
+    <button class="btn-secondary">📡 Explore Open Data API</button>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-grid">
+    <div class="footer-brand">
+      <h3>ROAD<span>WATCH</span></h3>
+      <p>Empowering citizens with tools to monitor road quality, track public spending, and hold authorities accountable across India.</p>
+      <div class="footer-socials">
+        <a class="social-btn" href="#">𝕏</a>
+        <a class="social-btn" href="#">in</a>
+        <a class="social-btn" href="#">📘</a>
+        <a class="social-btn" href="#">▶️</a>
+      </div>
+    </div>
+    <div class="footer-col">
+      <h4>Platform</h4>
+      <ul>
+        <li><a href="#">Report an Issue</a></li>
+        <li><a href="#">Live Map</a></li>
+        <li><a href="#">Dashboard</a></li>
+        <li><a href="#">Budget Tracker</a></li>
+        <li><a href="#">Open Data API</a></li>
+      </ul>
+    </div>
+    <div class="footer-col">
+      <h4>Resources</h4>
+      <ul>
+        <li><a href="#">How it Works</a></li>
+        <li><a href="#">Authorities List</a></li>
+        <li><a href="#">RTI Guide</a></li>
+        <li><a href="#">Press Kit</a></li>
+        <li><a href="#">Research Reports</a></li>
+      </ul>
+    </div>
+    <div class="footer-col">
+      <h4>Legal</h4>
+      <ul>
+        <li><a href="#">Privacy Policy</a></li>
+        <li><a href="#">Terms of Use</a></li>
+        <li><a href="#">Data Policy</a></li>
+        <li><a href="#">Contact Us</a></li>
+        <li><a href="#">Accessibility</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <span>© 2025 RoadWatch. Built for public good. All data is open-source.</span>
+    <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--stripe)">v2.4.1 · 12,480 reports logged</span>
+  </div>
+</footer>
+
+<!-- TOAST -->
+<div class="toast" id="toast">
+  <div class="toast-icon">✅</div>
+  <div class="toast-text">
+    <strong>Report Submitted!</strong>
+    <span>Routed to PMC — expect response in 72h</span>
+  </div>
+</div>
+
+<script>
+  // Scroll progress
+  window.addEventListener('scroll', () => {
+    const pct = (window.scrollY / (document.body.scrollHeight - window.innerHeight)) * 100;
+    document.getElementById('scrollBar').style.width = pct + '%';
+  });
+
+  // Severity picker
+  function selectSev(el, level) {
+    document.querySelectorAll('.sev-opt').forEach(o => {
+      o.className = 'sev-opt';
+    });
+    el.className = 'sev-opt selected-' + level;
+  }
+
+  // Toast
+  function showToast(type) {
+    const toast = document.getElementById('toast');
+    const icon = toast.querySelector('.toast-icon');
+    const strong = toast.querySelector('strong');
+    const span = toast.querySelector('span');
+
+    if (type === 'upload') {
+      icon.textContent = '📷';
+      strong.textContent = 'Photo Attached!';
+      span.textContent = 'Image uploaded successfully';
+    } else {
+      icon.textContent = '✅';
+      strong.textContent = 'Report Submitted!';
+      span.textContent = 'Routed to PMC — expect response in 72h';
+    }
+
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 3500);
+  }
+
+  // Intersection fade-in
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        e.target.style.opacity = '1';
+        e.target.style.transform = 'translateY(0)';
+      }
+    });
+  }, { threshold: 0.1 });
+
+  document.querySelectorAll('.feature-card, .step, .project-card, .auth-card, .test-card').forEach(el => {
+    el.style.opacity = '0';
+    el.style.transform = 'translateY(24px)';
+    el.style.transition = 'opacity 0.5s ease, transform 0.5s ease';
+    observer.observe(el);
+  });
+</script>
+</body>
+</html>
